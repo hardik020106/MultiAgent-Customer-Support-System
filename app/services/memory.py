@@ -14,14 +14,15 @@ def ensure_index():
     from pinecone import ServerlessSpec
     pc = client()
     if settings.pinecone_index not in pc.list_indexes().names():
-        pc.create_index(settings.pinecone_index, dimension=DIM, metric="cosine", serverless=ServerlessSpec(min_node_count=1,max_node_count=1))
+        pc.create_index(settings.pinecone_index, dimension=DIM, metric="cosine",
+                        spec=ServerlessSpec(cloud=settings.pinecone_cloud, region=settings.pinecone_region))
         time.sleep(5)  # Wait for the index to be created
 
     for _ in range(60):  # Wait for up to 10 minutes for the index to be ready
-        info = pc.index(settings.pinecone_index)
+        info = pc.describe_index(settings.pinecone_index)
         if info.dimension!=DIM:
             raise RuntimeError(f"Index dimension mismatch: expected {DIM}, got {info.dimension}")
-        if info.status.get('ready'):
+        if info.status.ready:
             return pc.Index(settings.pinecone_index)
         time.sleep(2)
     raise RuntimeError(f"Index {settings.pinecone_index} is not ready after waiting for 120 seconds.")
@@ -40,7 +41,7 @@ def embedding(text):
         raise RuntimeError(f"Embedding dimension mismatch: expected {DIM}, got {len(vector)}")
     return vector
 
-def seed_police(docs):
+def seed_policies(docs):
     idx = index()
     for doc in docs:
         content = f"{doc['title']}\n{doc['body']}"
